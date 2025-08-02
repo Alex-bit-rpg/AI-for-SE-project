@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced AI Health Monitor</title>
+    
+    <!-- Tailwind CSS CDN for a modern and responsive design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // Configuration to use the Inter font for a clean look
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f4f4;
+        }
+        /* Keyframe animation for a pulsing effect on anomaly detection */
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .animate-pulse-anomaly {
+            animation: pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+    <!-- Main container for the dashboard, centered on the page -->
+    <div class="container mx-auto p-4 md:p-8">
+        <div class="bg-white rounded-3xl shadow-xl overflow-hidden md:flex md:flex-col lg:flex-row">
+            
+            <!-- Left Side - Real-time Status and Data Displays -->
+            <div class="p-8 lg:p-12 md:w-full lg:w-1/3 flex flex-col justify-between">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-800 mb-4">AI Health Monitor</h1>
+                <p class="text-gray-600 mb-6">Real-time data and anomaly detection from your wearable device.</p>
+
+                <!-- Status Card, which changes color and animates for anomalies -->
+                <div id="status-card" class="bg-gray-50 p-6 rounded-2xl shadow-inner transition-all duration-500">
+                    <div id="status-display" class="text-2xl font-bold text-gray-700">Loading...</div>
+                </div>
+
+                <!-- Numerical data displays -->
+                <div class="mt-8 space-y-4">
+                    <div class="bg-gray-50 p-4 rounded-xl flex justify-between items-center shadow-sm">
+                        <span class="font-medium text-gray-600">Heart Rate</span>
+                        <span id="heart-rate-display" class="text-2xl font-bold text-gray-800">-- bpm</span>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-xl flex justify-between items-center shadow-sm">
+                        <span class="font-medium text-gray-600">Blood Oxygen</span>
+                        <span id="blood-oxygen-display" class="text-2xl font-bold text-gray-800">-- %</span>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-xl flex justify-between items-center shadow-sm">
+                        <span class="font-medium text-gray-600">Timestamp</span>
+                        <span id="timestamp-display" class="text-sm font-bold text-gray-800 text-right">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Side - Live Chart -->
+            <div class="p-4 md:p-8 lg:p-12 md:w-full lg:w-2/3 bg-white rounded-3xl md:rounded-l-none flex flex-col justify-center">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Live Health Data</h2>
+                <!-- Canvas element for the Chart.js chart -->
+                <div class="w-full h-64 md:h-96">
+                    <canvas id="healthChart"></canvas>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <!-- Chart.js CDN for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        // Global variables for chart and data management
+        const maxDataPoints = 30; // Max number of data points to show on the chart
+        const timestamps = [];
+        const heartRateData = [];
+        const bloodOxygenData = [];
+
+        // Initialize the Chart using Chart.js
+        const ctx = document.getElementById('healthChart').getContext('2d');
+        const healthChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: timestamps,
+                datasets: [
+                    {
+                        label: 'Heart Rate (bpm)',
+                        data: heartRateData,
+                        borderColor: 'rgb(255, 99, 132)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        tension: 0.4,
+                        fill: true,
+                    },
+                    {
+                        label: 'Blood Oxygen (%)',
+                        data: bloodOxygenData,
+                        borderColor: 'rgb(54, 162, 235)',
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        tension: 0.4,
+                        fill: true,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        display: false, // Hide x-axis labels to avoid clutter
+                    },
+                    y: {
+                        beginAtZero: false,
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                    }
+                }
+            }
+        });
+
+        // Async function to fetch health data from the Flask API endpoint
+        async function fetchHealthData() {
+            try {
+                const response = await fetch('/api/health_data');
+                const data = await response.json();
+                
+                // Update numerical displays on the dashboard
+                document.getElementById('heart-rate-display').innerText = `${data.heart_rate} bpm`;
+                document.getElementById('blood-oxygen-display').innerText = `${data.blood_oxygen}%`;
+                document.getElementById('timestamp-display').innerText = new Date(data.timestamp).toLocaleString();
+                
+                // Update status card dynamically based on the status from the API
+                const statusCard = document.getElementById('status-card');
+                const statusDisplay = document.getElementById('status-display');
+                if (data.status === 'Anomaly Detected!') {
+                    statusCard.classList.add('bg-red-100', 'text-red-700', 'animate-pulse-anomaly');
+                    statusCard.classList.remove('bg-gray-50', 'text-gray-700');
+                    statusDisplay.innerText = data.status;
+                } else {
+                    statusCard.classList.remove('bg-red-100', 'text-red-700', 'animate-pulse-anomaly');
+                    statusCard.classList.add('bg-gray-50', 'text-gray-700');
+                    statusDisplay.innerText = data.status;
+                }
+
+                // Update chart data with the new values
+                timestamps.push(new Date().toLocaleTimeString());
+                heartRateData.push(data.heart_rate);
+                bloodOxygenData.push(data.blood_oxygen);
+
+                // Keep the chart data to a fixed size by removing old data points
+                if (timestamps.length > maxDataPoints) {
+                    timestamps.shift();
+                    heartRateData.shift();
+                    bloodOxygenData.shift();
+                }
+
+                healthChart.update();
+
+            } catch (error) {
+                console.error("Error fetching health data:", error);
+                document.getElementById('status-display').innerText = "System Error";
+                document.getElementById('status-card').classList.add('bg-red-100', 'text-red-700');
+            }
+        }
+
+        // Fetch data initially on page load
+        fetchHealthData();
+        // Set an interval to fetch new data every 5 seconds
+        setInterval(fetchHealthData, 5000);
+    </script>
+</body>
+</html>
+
